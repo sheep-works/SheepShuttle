@@ -1,4 +1,4 @@
-import type { ShWvData, TranslationPair, TranslationPairWithFile, ShWvFileInfo, ManagedDataType, ProcessorOptions, ProjectInfo, ChunkOptions, QaConfig, QaIssue } from '@sheep-family/types'
+import type { ShWvData, GroomSheetData, BellLqaIssueReview, TranslationPair, TranslationPairWithFile, ShWvFileInfo, ManagedDataType, ProcessorOptions, ProjectInfo, ChunkOptions, QaConfig, QaIssue } from '@sheep-family/types'
 import { checkShWvData } from '../qa/qaChecker.js'
 
 import { ShuttleParser } from './components/parser.js'
@@ -54,12 +54,18 @@ export class SheepShuttle<T extends TranslationPair = TranslationPair> {
   }
 
   public setNewData(data: ShWvData): void {
-    this.data = structuredClone(data)
-    if (this.data.meta.tmFiles) {
-      this.tmFiles = [...this.data.meta.tmFiles]
+    let cloned: ShWvData
+    try {
+      cloned = structuredClone(data)
+    } catch {
+      cloned = JSON.parse(JSON.stringify(data))
     }
-    if (this.data.meta.tbFiles) {
-      this.tbFiles = [...this.data.meta.tbFiles]
+    this.data = cloned
+    if (cloned.meta.tmFiles) {
+      this.tmFiles = [...cloned.meta.tmFiles]
+    }
+    if (cloned.meta.tbFiles) {
+      this.tbFiles = [...cloned.meta.tbFiles]
     }
   }
 
@@ -148,6 +154,59 @@ export class SheepShuttle<T extends TranslationPair = TranslationPair> {
   /**
    * Convert the current units/files into ShWvData.
    */
+
+  /**
+   * Load units from Groom SheetData[]
+   */
+  public loadFromGroom(sheets: GroomSheetData[]): void {
+    const { units, files } = this.converter.extractGroomPairs(sheets)
+    this.units = units as T[]
+    this.files = files
+    this.data = null
+  }
+
+  /**
+   * Convert Groom SheetData[] directly to ShWvData and set to data property.
+   */
+  public loadGroomAsShwv(sheets: GroomSheetData[], projectInfo?: ProjectInfo): ShWvData {
+    const data = this.converter.fromGroom(sheets, projectInfo)
+    this.setNewData(data)
+    return data
+  }
+
+  /**
+   * Convert Bell LQA issues directly to ShWvData and set to data property.
+   */
+  public loadBellAsShwv(issues: BellLqaIssueReview[], folderName?: string, projectInfo?: ProjectInfo): ShWvData {
+    const data = this.converter.fromBell(issues, folderName, projectInfo)
+    this.setNewData(data)
+    return data
+  }
+
+  /**
+   * Swap pre and tgt fields in current ShWvData.
+   */
+  public swapPreAndTgt(): number {
+    if (!this.data) return 0
+    return this.manager.swapPreAndTgt(this.data)
+  }
+
+  /**
+   * Clear pre or tgt field in current ShWvData.
+   */
+  public clearField(field: 'pre' | 'tgt'): number {
+    if (!this.data) return 0
+    return this.manager.clearField(this.data, field)
+  }
+
+  /**
+   * Copy field value in current ShWvData.
+   */
+  public copyField(from: 'pre' | 'tgt', to: 'pre' | 'tgt', overwrite: boolean = true): number {
+    if (!this.data) return 0
+    return this.manager.copyField(this.data, from, to, overwrite)
+  }
+
   public convert(projectInfo?: ProjectInfo, segmentation?: string): void {
     this.data = this.converter.fromUnits(this.units, this.files, projectInfo, segmentation || this.segmentation)
   }
@@ -263,7 +322,7 @@ export class SheepShuttle<T extends TranslationPair = TranslationPair> {
 
   public async processRequests(
     chunkIndex: number = -1,
-    requestTarget: 'CHECK' | 'TRANSLATE' | 'PROOF' = 'CHECK',
+    requestTarget: 'CHECK' | 'TRANSLATE' | 'PROOF' | 'DIFF' = 'CHECK',
     prompt?: string): Promise<void> {
 
     // 1. Target chunk selection

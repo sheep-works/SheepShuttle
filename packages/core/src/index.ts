@@ -14,4 +14,8 @@ export {
   stripTags as stripQaTags,
 } from './qa/qaChecker.js'
 
-
+export {
+  embedNoteExtension,
+  extractNoteExtension,
+  formatSecondsToTime,
+} from './shuttle/components/converter.js'

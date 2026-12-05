@@ -56,7 +56,7 @@ export class ShuttleManager {
    * @returns 5つのセクション（100%, 95-99%, 85-94%, 75-84%, 0-74%）ごとのカウント数の配列
    */
   calculateTieredCounts(data: ShWvData, countUnit: "CHARA" | "WORD"): number[] {
-    const counts = [0, 0, 0, 0, 0]; // 100%, 95-99%, 85-94%, 75-84%, 0-74%
+    const counts: [number, number, number, number, number] = [0, 0, 0, 0, 0]; // 100%, 95-99%, 85-94%, 75-84%, 0-74%
 
     const tokenize = (text: string) => {
       const spaced = text.replace(/([^\w\s])/g, ' $1 ');
@@ -519,7 +519,7 @@ export class ShuttleManager {
     const parts = rangeExpr.split(',').map(s => s.trim()).filter(s => s.length > 0)
     for (const part of parts) {
       if (part.includes('-')) {
-        const [startStr, endStr] = part.split('-').map(s => s.trim())
+        const [startStr = '', endStr = ''] = part.split('-').map(s => s.trim())
         const start = parseInt(startStr, 10)
         const end = parseInt(endStr, 10)
         if (!isNaN(start) && !isNaN(end)) {
@@ -752,6 +752,59 @@ export class ShuttleManager {
     }
 
     return updatedCount
+  }
+
+
+  /**
+   * Swap pre and tgt fields across all units in ShWvData.
+   * Returns the count of affected units.
+   */
+  swapPreAndTgt(data: ShWvData): number {
+    if (!data?.body?.units) return 0;
+    let count = 0;
+    for (const unit of data.body.units) {
+      const temp = unit.pre || '';
+      unit.pre = unit.tgt || '';
+      unit.tgt = temp;
+      count++;
+    }
+    return count;
+  }
+
+  /**
+   * Clear pre or tgt field across all units in ShWvData.
+   * Returns the count of cleared units.
+   */
+  clearField(data: ShWvData, field: 'pre' | 'tgt'): number {
+    if (!data?.body?.units) return 0;
+    let count = 0;
+    for (const unit of data.body.units) {
+      if (unit[field]) {
+        unit[field] = '';
+        count++;
+      }
+    }
+    return count;
+  }
+
+  /**
+   * Copy field value from one to another across all units.
+   * @param overwrite If false, only copy when destination field is empty. Defaults to true.
+   */
+  copyField(data: ShWvData, from: 'pre' | 'tgt', to: 'pre' | 'tgt', overwrite: boolean = true): number {
+    if (!data?.body?.units || from === to) return 0;
+    let count = 0;
+    for (const unit of data.body.units) {
+      const sourceVal = unit[from] || '';
+      if (!overwrite && unit[to]) {
+        continue;
+      }
+      if (unit[to] !== sourceVal) {
+        unit[to] = sourceVal;
+        count++;
+      }
+    }
+    return count;
   }
 
   // Wrappers

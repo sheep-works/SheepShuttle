@@ -421,3 +421,63 @@ export interface ApplyTermsOptions {
   matchWholeWord?: boolean
 }
 
+/**
+ * Media metadata used by SheepWeaveMedia companion extension (e.g., mpv image/video sync).
+ * Stored inside segment note as `@md[[JSON]]`.
+ */
+export interface MediaMetadata {
+  /** Snapshot image path or filename */
+  img?: string
+  /** Timestamp string (e.g. "01:23" or "01:23:45" or seconds as string) */
+  time?: string
+  /** Playback duration in seconds */
+  duration?: number
+  /** Playback speed multiplier */
+  speed?: number
+}
+
+/**
+ * Extensible Subtype / Companion Metadata registry for notes.
+ */
+export interface SubtypeMetadata {
+  /** Media companion metadata (@md[[...]]) */
+  media?: MediaMetadata
+  /** Additional companion extensions metadata (e.g., figma, slide, etc.) */
+  [key: string]: unknown
+}
+
+/**
+ * Groom block and sheet interfaces for inter-tool data bridge
+ */
+export interface GroomAlignBlock {
+  id: string
+  sectionName: string
+  sourceText: string
+  targetText: string
+  sourceProp?: string
+  targetProp?: string
+}
+
+export interface GroomSheetData {
+  sheetName: string
+  blocks: GroomAlignBlock[]
+}
+
+/**
+ * Bell LQA issue interface for inter-tool data bridge
+ */
+export interface BellLqaIssueReview {
+  id: number
+  description?: string
+  comment: string
+  snapshot_path?: string
+  clip_path?: string
+  timestamp_start?: number
+  timestamp_end?: number
+  issue_tag?: string
+  status?: 'open' | 'in_progress' | 'fixed' | 'won_t_fix' | string
+  severity?: 'critical' | 'major' | 'minor' | 'trivial' | string
+  category?: string
+  [key: string]: unknown
+}
+

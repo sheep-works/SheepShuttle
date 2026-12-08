@@ -207,6 +207,22 @@ export class SheepShuttle<T extends TranslationPair = TranslationPair> {
     return this.manager.copyField(this.data, from, to, overwrite)
   }
 
+  /**
+   * Restore HTML tags (&lt;/&gt; and placeholders) in current ShWvData.
+   */
+  public restoreHtmlTags(): number {
+    if (!this.data) return 0
+    return this.manager.restoreHtmlTags(this.data)
+  }
+
+  /**
+   * Collapse consecutive {@N} placeholders into {@*N} in current ShWvData.
+   */
+  public minimizeSheepTags(): number {
+    if (!this.data) return 0
+    return this.manager.minimizeSheepTags(this.data)
+  }
+
   public convert(projectInfo?: ProjectInfo, segmentation?: string): void {
     this.data = this.converter.fromUnits(this.units, this.files, projectInfo, segmentation || this.segmentation)
   }

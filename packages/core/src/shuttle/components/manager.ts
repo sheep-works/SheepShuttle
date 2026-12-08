@@ -1,6 +1,8 @@
 import type { ShWvData, ShWvUnit, ShWvRefTm, ExportPair, ChunkedJsonlItem, ManagedDataType, ChunkOptions, ApplyTermsOptions } from '@sheep-family/types'
 import { createChunkOptions } from '@sheep-family/types'
 import { encode } from '@toon-format/toon'
+import { restorePlaceholders } from '../../qa/qaChecker.js'
+import { unescapeAngleBrackets, minimizeConsecutiveSheepTags } from './chunkTextHelper.js'
 import type { SheepShuttle } from '../sheepShuttle.js'
 
 export class ShuttleManager {
@@ -161,6 +163,68 @@ export class ShuttleManager {
     return lines.join('\n')
   }
 
+  private buildHistoryItems(unit: ShWvUnit) {
+    if (!unit.ref?.tms) return []
+    return [...unit.ref.tms]
+      .sort((a, b) => b.ratio - a.ratio)
+      .slice(0, 2)
+      .map((tm: ShWvRefTm) => ({
+        src: tm.src,
+        tgt: tm.tgt,
+        diff: tm.diff,
+      }))
+  }
+
+  /**
+   * Restore HTML tags (&lt;/&gt; and placeholders) in all units of ShWvData.
+   */
+  restoreHtmlTags(data: ShWvData): number {
+    let count = 0
+    for (const unit of data.body.units) {
+      const restore = (text: string) => unescapeAngleBrackets(restorePlaceholders(text, unit.placeholders))
+      const nextSrc = restore(unit.src ?? '')
+      const nextPre = restore(unit.pre ?? '')
+      const nextTgt = restore(unit.tgt ?? '')
+      const changed = nextSrc !== (unit.src ?? '') || nextPre !== (unit.pre ?? '') || nextTgt !== (unit.tgt ?? '')
+      unit.src = nextSrc
+      unit.pre = nextPre
+      unit.tgt = nextTgt
+      if (unit.ref?.tms) {
+        for (const tm of unit.ref.tms) {
+          tm.src = restore(tm.src ?? '')
+          tm.tgt = restore(tm.tgt ?? '')
+        }
+      }
+      unit.placeholders = {}
+      if (changed) count++
+    }
+    return count
+  }
+
+  /**
+   * Collapse 2 or more consecutive {@N} placeholders into {@*N} in all units of ShWvData.
+   */
+  minimizeSheepTags(data: ShWvData): number {
+    let count = 0
+    for (const unit of data.body.units) {
+      const nextSrc = minimizeConsecutiveSheepTags(unit.src ?? '')
+      const nextPre = minimizeConsecutiveSheepTags(unit.pre ?? '')
+      const nextTgt = minimizeConsecutiveSheepTags(unit.tgt ?? '')
+      const changed = nextSrc !== (unit.src ?? '') || nextPre !== (unit.pre ?? '') || nextTgt !== (unit.tgt ?? '')
+      unit.src = nextSrc
+      unit.pre = nextPre
+      unit.tgt = nextTgt
+      if (unit.ref?.tms) {
+        for (const tm of unit.ref.tms) {
+          tm.src = minimizeConsecutiveSheepTags(tm.src ?? '')
+          tm.tgt = minimizeConsecutiveSheepTags(tm.tgt ?? '')
+        }
+      }
+      if (changed) count++
+    }
+    return count
+  }
+
   chunkJsonlChunks(data: ShWvData, maxCharsPerChunk: number, requestTarget: 'CHECK' | 'TRANSLATE' | 'PROOF' | 'DIFF' = 'CHECK', options?: ChunkOptions): string[] {
     const chunks: string[] = []
     let currentChunk: string[] = []
@@ -175,12 +239,7 @@ export class ShuttleManager {
 
       for (const unit of data.body.units) {
         const tgtText = unit.tgt || unit.pre || ''
-        const historyObj = unit.ref?.tms
-          ? unit.ref.tms
-              .sort((a, b) => b.ratio - a.ratio)
-              .slice(0, 2)
-              .map((tm: ShWvRefTm) => ({ src: tm.src, tgt: tm.tgt, diff: tm.diff }))
-          : []
+        const historyObj = this.buildHistoryItems(unit)
 
         const termsObj = unit.ref?.tb || []
 
@@ -226,12 +285,7 @@ export class ShuttleManager {
 
     for (const unit of data.body.units) {
       const tgtText = unit.tgt || unit.pre || ''
-      const historyObj = unit.ref?.tms
-        ? unit.ref.tms
-            .sort((a, b) => b.ratio - a.ratio)
-            .slice(0, 2)
-            .map((tm: ShWvRefTm) => ({ src: tm.src, tgt: tm.tgt, diff: tm.diff }))
-        : []
+      const historyObj = this.buildHistoryItems(unit)
 
       const termsObj = unit.ref?.tb || []
 
@@ -292,12 +346,7 @@ export class ShuttleManager {
 
     const formatUnit = (unit: ShWvUnit) => {
       const tgtText = unit.tgt || unit.pre || ''
-      const historyObj = unit.ref?.tms
-        ? unit.ref.tms
-            .sort((a, b) => b.ratio - a.ratio)
-            .slice(0, 2)
-            .map((tm: ShWvRefTm) => ({ src: tm.src, tgt: tm.tgt, diff: tm.diff }))
-        : []
+      const historyObj = this.buildHistoryItems(unit)
       const termsObj = unit.ref?.tb || []
 
       const obj: any = {}
